@@ -8,7 +8,7 @@ import { isConvex } from '@/scanner/model'
 import type { Corners, Page, Point, Preview, Size } from '@/scanner/model'
 import { useObjectUrl } from '@/scanner/session'
 
-export type View = 'scan' | 'side' | 'wipe'
+import type { View } from '@/scanner/workspace-location'
 const modes = [
   { value: 'scan', label: 'Scan', icon: Square },
   { value: 'side', label: 'Side by side', icon: Columns },
@@ -33,7 +33,7 @@ function Illustration() {
   </div>
 }
 
-function EmptyWorkspace({ add, sample, remaining }: { add: () => void; sample: () => void; remaining: number }) {
+function EmptyWorkspace({ add, sample }: { add: () => void; sample: () => void }) {
   return (
     <Empty className="workspace-empty">
       <EmptyMedia><Illustration /></EmptyMedia>
@@ -43,10 +43,29 @@ function EmptyWorkspace({ add, sample, remaining }: { add: () => void; sample: (
       </EmptyHeader>
       <EmptyContent className="empty-buttons">
         <Button size="lg" onClick={add}><Upload data-icon="inline-start" /> Choose images</Button>
-        <Button variant="ghost" size="sm" onClick={sample} disabled={remaining > 0}><Image data-icon="inline-start" /> Try a sample</Button>
+        <Button variant="ghost" size="sm" onClick={sample}><Image data-icon="inline-start" /> Try a sample</Button>
       </EmptyContent>
       <div className="format-note">JPEG <span>·</span> PNG <span>·</span> WebP <span>·</span> HEIC</div>
     </Empty>
+  )
+}
+
+function ImportProgress({ total, remaining, compact = false }: { total: number; remaining: number; compact?: boolean }) {
+  const processed = total - remaining
+  const description = `${processed} of ${total} processed`
+  return (
+    <div className="import-progress" data-compact={compact}>
+      <span className="import-progress-icon" aria-hidden="true">
+        <LoaderCircle size={compact ? 19 : 30} className="motion-safe:animate-spin" />
+      </span>
+      <div className="import-progress-content">
+        <div className="import-progress-label" role="status" aria-atomic="true">
+          <strong>{total === 1 ? 'Importing image' : 'Importing images'}</strong>
+          <span>{description}</span>
+        </div>
+        <progress aria-label="Image import progress" value={processed} max={total} />
+      </div>
+    </div>
   )
 }
 
@@ -130,14 +149,14 @@ function Documents({ page, preview, view, zoom, container, corners, updateCorner
 }
 
 type Props = {
-  page?: Page; preview?: Preview; updating: boolean; error?: string; remaining: number; dragging: boolean; retryPreview: () => void
+  page?: Page; preview?: Preview; updating: boolean; error?: string; remaining: number; importTotal: number; dragging: boolean; retryPreview: () => void
   view: View; setView: (view: View) => void; add: () => void; sample: () => void
   corners?: Corners; updateCorners: (corners: Corners) => void; resetCorners: () => void
   applyCrop: () => void; cancelCrop: () => void
 }
 
 export function Workspace(props: Props) {
-  const { page, preview, updating, error, remaining, dragging, view, setView, corners, updateCorners } = props
+  const { page, preview, updating, error, remaining, importTotal, dragging, view, setView, corners, updateCorners } = props
   const stage = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState<Size>({ width: 550, height: 500 })
   const [zoom, setZoom] = useState(1)
@@ -165,11 +184,13 @@ export function Workspace(props: Props) {
           <Button size="sm" onClick={props.applyCrop}><Check data-icon="inline-start" /> Apply crop</Button>
         </div>}
       </header>
+      {page && remaining > 0 && <ImportProgress compact total={importTotal} remaining={remaining} />}
       <div className="preview-stage" ref={stage} data-dragging={dragging}>
         {page ? <div className="document-flow">
           <Documents key={page.id} page={page} preview={preview} view={view} zoom={scale} container={box}
             corners={corners} updateCorners={updateCorners} />
-        </div> : <EmptyWorkspace add={props.add} sample={props.sample} remaining={remaining} />}
+        </div> : remaining > 0 ? <div className="import-progress-center"><ImportProgress total={importTotal} remaining={remaining} /></div>
+          : <EmptyWorkspace add={props.add} sample={props.sample} />}
         {dragging && <div className="drop-overlay"><Upload size={27} /><strong>Drop to import images</strong></div>}
         {!corners && error && <div className="preview-error">
           <span role="alert">{error}</span>
@@ -178,10 +199,9 @@ export function Workspace(props: Props) {
       </div>
       <footer className="workspace-footer">
         <div className="workspace-message" role="status">
-          {remaining > 0 ? <><LoaderCircle className="animate-spin" size={14} /> Importing {remaining} {remaining === 1 ? 'image' : 'images'}…</>
-            : corners ? 'Drag the corners to the edges of the paper.'
+          {corners ? 'Drag the corners to the edges of the paper.'
               : page ? <>{updating ? <LoaderCircle className="animate-spin" size={14} /> : <span className="status-dot" />}<span>{error ? 'Preview unavailable' : updating ? (preview ? 'Updating preview…' : 'Preparing preview…') : page.found ? 'Page ready' : 'Adjust corners if needed'}</span><span className="image-dimensions">{formatSize(page.width, page.height)} px</span></>
-                : <><span className="status-dot idle" /> No document selected</>}
+                : remaining === 0 && <><span className="status-dot idle" /> No document selected</>}
         </div>
         <div className="zoom-controls" aria-label="Zoom controls">
           <Button variant="ghost" size="icon-xs" aria-label="Zoom out" title="Zoom out" disabled={!page || scale <= 0.5}

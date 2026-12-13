@@ -18,19 +18,24 @@ export function useObjectUrl(blob?: Blob) {
   return blob ? url : ''
 }
 
+export function pageLinkId(page: Page) {
+  return page.projectPageId ?? page.id
+}
+
 export function useScanner() {
   const { mutate } = useSWRConfig()
   const [pages, setPages] = useState<Page[]>([])
-  const [currentId, setCurrentId] = useState<string>()
-  const [remaining, setRemaining] = useState(0)
+  const [{ total, remaining }, setImportProgress] = useState({ total: 0, remaining: 0 })
   const [notice, setNotice] = useState('')
   const imports = useRef(Promise.resolve())
-  const active = pages.find(page => page.id === currentId) ?? pages[0]
 
   function importFiles(files: File[]) {
     if (!files.length) return
     const importsToAdd = files.map(file => ({ id: crypto.randomUUID(), file }))
-    setRemaining(count => count + files.length)
+    setImportProgress(progress => ({
+      total: (progress.remaining ? progress.total : 0) + files.length,
+      remaining: progress.remaining + files.length,
+    }))
     imports.current = imports.current.then(async () => {
       const failures: string[] = []
       for (const { id, file } of importsToAdd) {
@@ -38,27 +43,22 @@ export function useScanner() {
           const result = await request('import', { id, file })
           const page = { id, file, ...result, settings: defaultSettings(result.detected) }
           setPages(previous => [...previous, page])
-          setCurrentId(previous => previous ?? id)
         } catch (error) {
           failures.push(`${file.name} — ${error instanceof Error ? error.message : 'Import failed.'}`)
         } finally {
-          setRemaining(count => count - 1)
+          setImportProgress(progress => ({ ...progress, remaining: progress.remaining - 1 }))
         }
       }
       if (failures.length) setNotice(failures.join('\n'))
     })
   }
 
-  function changeSettings(update: Partial<Settings>) {
-    setPages(previous => previous.map(page => page.id === active?.id
+  function changeSettings(pageId: string, update: Partial<Settings>) {
+    setPages(previous => previous.map(page => page.id === pageId
       ? { ...page, settings: { ...page.settings, ...update } } : page))
   }
 
   function remove(id: string) {
-    if (active?.id === id) {
-      const index = pages.findIndex(page => page.id === id)
-      setCurrentId((pages[index + 1] ?? pages[index - 1])?.id)
-    }
     setPages(previous => previous.filter(page => page.id !== id))
     forget(id)
   }
@@ -71,7 +71,6 @@ export function useScanner() {
   function replacePages(next: Page[]) {
     for (const page of pages) forget(page.id)
     setPages(next)
-    setCurrentId(next[0]?.id)
   }
 
   function move(id: string, target: number) {
@@ -85,5 +84,5 @@ export function useScanner() {
     })
   }
 
-  return { pages, active, remaining, notice, setNotice, importFiles, changeSettings, remove, move, replacePages, select: setCurrentId }
+  return { pages, remaining, importTotal: total, notice, setNotice, importFiles, changeSettings, remove, move, replacePages }
 }

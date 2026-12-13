@@ -3,13 +3,13 @@ import { FolderPlus, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { pickProjectFolder, validateProjectName } from '@/scanner/projects'
+import { validateProjectName } from '@/scanner/project-format'
 
 type Props = {
   open: boolean
   setOpen: (open: boolean) => void
   hasDraft: boolean
-  create: (parent: FileSystemDirectoryHandle, name: string) => Promise<void>
+  create: (name: string) => Promise<void>
 }
 
 export function ProjectDialog({ open, setOpen, hasDraft, create }: Props) {
@@ -30,8 +30,7 @@ export function ProjectDialog({ open, setOpen, hasDraft, create }: Props) {
     try {
       const folderName = validateProjectName(name)
       setBusy(true)
-      const folder = await pickProjectFolder('new')
-      await create(folder, folderName)
+      await create(folderName)
       setOpen(false)
       setName('')
     } catch (failure) {
@@ -48,7 +47,7 @@ export function ProjectDialog({ open, setOpen, hasDraft, create }: Props) {
       <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
         <DialogHeader>
           <DialogTitle>New project</DialogTitle>
-          <DialogDescription>Paperdesk creates a project folder in the location you choose.</DialogDescription>
+          <DialogDescription>Paperdesk saves this project in the local projects folder.</DialogDescription>
         </DialogHeader>
         <form className="project-form" onSubmit={event => { event.preventDefault(); void run() }}>
           <FieldGroup>
@@ -62,7 +61,7 @@ export function ProjectDialog({ open, setOpen, hasDraft, create }: Props) {
           {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
           <Button type="submit" disabled={busy || !name.trim()}>
             {busy ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <FolderPlus data-icon="inline-start" />}
-            {busy ? 'Creating project…' : 'Choose parent folder'}
+            {busy ? 'Creating project…' : 'Create project'}
           </Button>
         </form>
       </DialogContent>

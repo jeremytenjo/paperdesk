@@ -1,4 +1,3 @@
-import openCvUrl from '@techstark/opencv-js/dist/opencv.js?url&no-inline'
 import { withDensity } from './density'
 import { enhance } from './enhance'
 import { canvas, detect, fit, photograph, rectify, scanSize } from './geometry'
@@ -14,7 +13,8 @@ let previewBase: { id: string; key: string; surface: OffscreenCanvas; before: Bl
 async function loadCV() {
   if (!cvPromise) {
     cvPromise = (async () => {
-      await import(/* @vite-ignore */ new URL(openCvUrl, self.location.href).href)
+      const openCvUrl = new URL('/opencv.js', self.location.origin).href
+      await import(/* webpackIgnore: true */ openCvUrl)
       return await (globalThis as typeof globalThis & { cv: Promise<CV> }).cv
     })().catch((error) => {
       cvPromise = undefined
