@@ -2,10 +2,13 @@
 
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { ArrowLeft, HardDrive, LoaderCircle, Moon, ScanLine, ShieldCheck, Sun, X } from 'lucide-react'
+import { HardDrive, LoaderCircle, ScanLine, ShieldCheck, X } from 'lucide-react'
 import { SWRConfig } from 'swr'
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
 import { ProjectDialog } from '@/components/scanner/ProjectDialog'
 import { createPreviewCache } from '@/scanner/preview'
 import { useProjectLibrary } from '@/scanner/project-library'
@@ -35,15 +38,6 @@ export function usePaperdesk() {
   return value
 }
 
-function getTheme(): 'light' | 'dark' {
-  if (typeof window === 'undefined') return 'light'
-  try {
-    const saved = localStorage.getItem('paperdesk-theme')
-    if (saved === 'dark' || saved === 'light') return saved
-  } catch { /* The session can still follow the system theme. */ }
-  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-}
-
 function PaperdeskShell({ children }: { children: ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -58,8 +52,6 @@ function PaperdeskShell({ children }: { children: ReactNode }) {
   const [projectOpen, setProjectOpen] = useState(false)
   const [reopening, setReopening] = useState(false)
   const [reopenError, setReopenError] = useState<string>()
-  const [theme, setTheme] = useState<'light' | 'dark'>('light')
-  const [themeReady, setThemeReady] = useState(false)
 
   const routeProjectName = projectNameFromPath(pathname)
   const isQuickRoute = pathname === '/quick-scan' || pathname === '/quick-scan/'
@@ -70,28 +62,15 @@ function PaperdeskShell({ children }: { children: ReactNode }) {
     if (project && !projectSession.pending) void refresh()
   }, [project, projectSession.pending, refresh])
 
-  useEffect(() => {
-    // Hydrate saved/system theme after mount to avoid SSR hydration mismatches.
-    // oxlint-disable-next-line react/set-state-in-effect
-    setTheme(getTheme())
-    setThemeReady(true)
-  }, [])
-
-  useEffect(() => {
-    if (!themeReady) return
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-    document.documentElement.style.colorScheme = theme
-    try { localStorage.setItem('paperdesk-theme', theme) } catch { /* Theme remains active for the session. */ }
-  }, [theme, themeReady])
-
-  async function newProject(name: string) {
+  async function newProject(name: string, parentDir?: string) {
     await projectSession.flush()
-    const next = await createProject(name)
+    const next = await createProject(name, parentDir)
     if (project) scanner.replacePages(quickDraft)
     setQuickDraft([])
     projectSession.setProject(next)
     setReopenError(undefined)
-    router.push(editorHref({ kind: 'project', name }, { view: 'scan' }), { scroll: false })
+    void refresh()
+    router.push(editorHref({ kind: 'project', name: next.name }, { view: 'scan' }), { scroll: false })
   }
 
   async function reopenProject() {
@@ -130,24 +109,48 @@ function PaperdeskShell({ children }: { children: ReactNode }) {
     }}>
       <div className="app-shell">
         <header className="app-header">
-          <button className="brand" type="button" onClick={goToProjects} disabled={navigationBusy} aria-label="Paperdesk home">
-            <span className="brand-mark"><ScanLine size={23} strokeWidth={1.9} aria-hidden="true" /></span>
-            <span className="brand-text">
-              <span className="brand-name">Paperdesk</span>
-              <span className="brand-caption truncate" title={routeProjectName}>
-                {headerCaption}
+          <div className="flex min-w-0 items-center gap-3">
+            <button className="brand" type="button" onClick={goToProjects} disabled={navigationBusy} aria-label="Paperdesk home">
+              <span className="brand-mark"><ScanLine size={23} strokeWidth={1.9} aria-hidden="true" /></span>
+              <span className="brand-text">
+                <span className="brand-name">Paperdesk</span>
+                <span className="brand-caption truncate" title={routeProjectName}>
+                  {headerCaption}
+                </span>
               </span>
-            </span>
-          </button>
-          <div className="header-actions">
-            {isEditorRoute && <Button className="project-trigger" variant="outline" disabled={navigationBusy}
-              onClick={goToProjects} aria-label="Back to projects">
-              <ArrowLeft data-icon="inline-start" /> <span>Projects</span>
-            </Button>}
-            <Button variant="outline" size="icon" aria-label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'}
-              title={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-              {theme === 'dark' ? <Sun /> : <Moon />}
-            </Button>
+            </button>
+            <Separator orientation="vertical" className="hidden h-5 data-vertical:self-center sm:block" />
+            <Breadcrumb className="hidden min-w-0 sm:block">
+              <BreadcrumbList className="flex-nowrap">
+                <BreadcrumbItem>
+                  {isEditorRoute ? (
+                    <BreadcrumbLink render={<Link href="/" />} aria-disabled={navigationBusy}>
+                      Projects
+                    </BreadcrumbLink>
+                  ) : (
+                    <BreadcrumbPage>Projects</BreadcrumbPage>
+                  )}
+                </BreadcrumbItem>
+                {routeProjectName && (
+                  <>
+                    <BreadcrumbSeparator />
+                    <BreadcrumbItem className="min-w-0">
+                      <BreadcrumbPage className="max-w-[34vw] truncate" title={routeProjectName}>
+                        {routeProjectName}
+                      </BreadcrumbPage>
+                    </BreadcrumbItem>
+                  </>
+                )}
+                {isQuickRoute && (
+                  <>
+                    <BreadcrumbSeparator />
+                    <BreadcrumbItem>
+                      <BreadcrumbPage>Quick scan</BreadcrumbPage>
+                    </BreadcrumbItem>
+                  </>
+                )}
+              </BreadcrumbList>
+            </Breadcrumb>
           </div>
         </header>
 

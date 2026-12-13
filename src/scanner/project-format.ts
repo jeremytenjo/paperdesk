@@ -25,11 +25,12 @@ export type Manifest = {
 export type ListedProject = {
   id: string
   name: string
+  path?: string
   pages: number
   modifiedAt: number
 }
 
-export type Project = { name: string; manifest: Manifest }
+export type Project = { name: string; path?: string; manifest: Manifest }
 
 export function validateProjectName(name: string) {
   const clean = name.trim()

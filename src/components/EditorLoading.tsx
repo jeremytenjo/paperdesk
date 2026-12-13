@@ -1,10 +1,8 @@
-import { Files, LoaderCircle, ScanLine, SlidersHorizontal } from 'lucide-react'
+import { Files, LoaderCircle, ScanLine } from 'lucide-react'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 
 const pagePlaceholders = [0, 1, 2, 3]
-const presetPlaceholders = [0, 1, 2, 3, 4]
-const adjustmentPlaceholders = [0, 1, 2, 3, 4]
 
 export function EditorLoading({ name }: { name?: string }) {
   return (
@@ -17,7 +15,10 @@ export function EditorLoading({ name }: { name?: string }) {
           <Skeleton className="h-[34px] w-[68px] rounded-lg" />
           <Skeleton className="h-[34px] w-[88px] rounded-lg" />
         </div>
-        <Skeleton className="ml-auto h-[34px] w-[105px] rounded-lg" />
+        <div className="toolbar-end">
+          {name && <Skeleton className="h-[34px] w-[132px] rounded-lg" />}
+          <Skeleton className="h-[34px] w-[96px] rounded-lg" />
+        </div>
       </nav>
 
       <main className="app-main">
@@ -73,50 +74,6 @@ export function EditorLoading({ name }: { name?: string }) {
             <Skeleton className="h-7 w-[124px] rounded-md" aria-hidden="true" />
           </footer>
         </section>
-
-        <aside className="inspector" aria-hidden="true">
-          <header className="panel-heading">
-            <SlidersHorizontal size={16} />
-            <h2>Scan settings</h2>
-          </header>
-          <div className="inspector-body">
-            <section className="flex flex-col gap-2">
-              <h3 className="section-label">Scan preset</h3>
-              <div className="flex flex-col gap-1">
-                {presetPlaceholders.map((index) => (
-                  <div
-                    key={index}
-                    className="flex h-[44px] items-center gap-2.5 rounded-lg border border-border bg-background px-2"
-                  >
-                    <Skeleton className="size-[29px] shrink-0 rounded-md" />
-                    <div className="flex flex-1 flex-col gap-1.5">
-                      <Skeleton className="h-3 w-24" />
-                      <Skeleton className="h-2.5 w-36" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <Separator />
-            <section className="flex flex-col gap-3">
-              <div className="section-heading mb-0">
-                <h3 className="section-label">Adjustments</h3>
-                <Skeleton className="h-5 w-14 rounded-md" />
-              </div>
-              <div className="flex flex-col gap-3">
-                {adjustmentPlaceholders.map((index) => (
-                  <div key={index} className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between">
-                      <Skeleton className="h-3 w-24" />
-                      <Skeleton className="h-4 w-7 rounded-sm" />
-                    </div>
-                    <Skeleton className="h-1.5 w-full rounded-full" />
-                  </div>
-                ))}
-              </div>
-            </section>
-          </div>
-        </aside>
       </main>
     </div>
   )

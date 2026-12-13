@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { ChevronRight, Folder, FolderPlus, LoaderCircle, ScanLine } from 'lucide-react'
+import { ChevronRight, Folder, FolderOpen, FolderPlus, LoaderCircle, ScanLine } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -13,13 +13,15 @@ type Props = {
   error?: string
   hasDraft: boolean
   create: () => void
+  openFolder: () => void
+  openingFolder?: boolean
   open: (name: string) => void
   quickScan: () => void
 }
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
-export function ProjectHome({ ref, projects, loading, busy, error, hasDraft, create, open, quickScan }: Props) {
+export function ProjectHome({ ref, projects, loading, busy, error, hasDraft, create, openFolder, openingFolder, open, quickScan }: Props) {
   return (
     <main className="project-home" ref={ref}>
       <div className="project-library">
@@ -29,7 +31,11 @@ export function ProjectHome({ ref, projects, loading, busy, error, hasDraft, cre
             <p>Open a project to scan and organize its documents.</p>
           </div>
           <div className="library-actions">
-            <Button size="lg" disabled={!!busy} onClick={create}><FolderPlus data-icon="inline-start" /> New project</Button>
+            <Button variant="outline" size="lg" disabled={!!busy || openingFolder} onClick={openFolder}>
+              {openingFolder ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <FolderOpen data-icon="inline-start" />}
+              Open folder
+            </Button>
+            <Button size="lg" disabled={!!busy || openingFolder} onClick={create}><FolderPlus data-icon="inline-start" /> New project</Button>
           </div>
         </header>
         {error && <p className="library-error" role="alert">{error}</p>}
@@ -50,7 +56,10 @@ export function ProjectHome({ ref, projects, loading, busy, error, hasDraft, cre
             {projects.map(entry => <li key={entry.name}>
               <button className="library-row" disabled={!!busy} onClick={() => open(entry.name)}>
                 <span className="library-folder"><Folder size={20} aria-hidden="true" /></span>
-                <span className="library-name truncate">{entry.name}</span>
+                <span className="min-w-0">
+                  <span className="library-name block truncate">{entry.name}</span>
+                  {entry.path && <span className="block truncate text-xs text-muted-foreground" title={entry.path}>{entry.path}</span>}
+                </span>
                 <span className="library-count">{entry.pages} {entry.pages === 1 ? 'page' : 'pages'}</span>
                 <time dateTime={new Date(entry.modifiedAt).toISOString()} className="library-date" title="Last modified">
                   {dateFormat.format(entry.modifiedAt)}

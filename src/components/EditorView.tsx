@@ -3,16 +3,15 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ChevronDown, Columns, Crop, Download, RotateCw, Upload } from 'lucide-react'
+import { Columns, Crop, Download, FolderOpen, LoaderCircle, RotateCw, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { EditorLoading } from '@/components/EditorLoading'
 import { usePaperdesk } from '@/components/PaperdeskProvider'
 import { ExportDialog } from '@/components/scanner/ExportDialog'
-import { Inspector } from '@/components/scanner/Inspector'
 import { Pages } from '@/components/scanner/Pages'
 import { Workspace } from '@/components/scanner/Workspace'
-import { openProject } from '@/scanner/projects'
+import { openProject, openProjectFolder } from '@/scanner/projects'
 import { makeSample } from '@/scanner/sample'
 import { pageLinkId } from '@/scanner/session'
 import { usePreview } from '@/scanner/preview'
@@ -44,6 +43,7 @@ export function EditorView({ mode, projectName }: Props) {
   const [retryCount, setRetryCount] = useState(0)
   const [crop, setCrop] = useState<{ id: string; corners: Corners }>()
   const [exportOpen, setExportOpen] = useState(false)
+  const [openingFolder, setOpeningFolder] = useState(false)
   const [dragging, setDragging] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const dragDepth = useRef(0)
@@ -150,6 +150,18 @@ export function EditorView({ mode, projectName }: Props) {
     if (!exportOpen) scanner.importFiles(Array.from(event.dataTransfer.files))
   }
 
+  async function handleOpenInFinder() {
+    if (!project || openingFolder) return
+    setOpeningFolder(true)
+    try {
+      await openProjectFolder(project.name)
+    } catch (failure) {
+      setNotice(failure instanceof Error ? failure.message : 'Could not open the project folder.')
+    } finally {
+      setOpeningFolder(false)
+    }
+  }
+
   function setView(next: View) {
     navigateEditor({ page: active ? pageLinkId(active) : selectedPage, view: next })
   }
@@ -218,9 +230,18 @@ export function EditorView({ mode, projectName }: Props) {
             <Columns data-icon="inline-start" /> <span>Compare</span>
           </Button>
         </div>
-        <Button className="export-button" disabled={!pages.length} onClick={() => setExportOpen(true)}>
-          <Download data-icon="inline-start" /> <span>Export</span><ChevronDown data-icon="inline-end" />
-        </Button>
+        <div className="toolbar-end">
+          {project && (
+            <Button variant="outline" disabled={openingFolder} onClick={() => void handleOpenInFinder()}>
+              {openingFolder ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <FolderOpen data-icon="inline-start" />}
+              <span>Open in Finder</span>
+            </Button>
+          )}
+          <Button className="export-button" disabled={!pages.length} onClick={() => setExportOpen(true)}>
+            <Download data-icon="inline-start" />
+            <span>Export</span>
+          </Button>
+        </div>
       </nav>
       <main className="app-main">
         <Pages pages={pages} id={active?.id} add={add} select={selectPage}
@@ -244,9 +265,8 @@ export function EditorView({ mode, projectName }: Props) {
           applyCrop={() => { if (active && corners) scanner.changeSettings(active.id, { corners }); setCrop(undefined) }}
           cancelCrop={() => setCrop(undefined)}
         />
-        <Inspector page={active} update={(update) => { if (active) scanner.changeSettings(active.id, update) }} />
       </main>
-      <ExportDialog open={exportOpen} setOpen={setExportOpen} pages={pages} active={active} notify={setNotice} project={project} />
+      <ExportDialog key={project?.name ?? 'quick'} open={exportOpen} setOpen={setExportOpen} pages={pages} notify={setNotice} project={project} />
     </div>
   )
 }

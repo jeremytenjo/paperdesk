@@ -13,7 +13,7 @@ function download(blob: Blob, name: string) {
 }
 
 export async function exportPages(pages: Page[], options: ExportOptions, onProgress: (current: number) => void,
-  save: (blob: Blob, name: string) => void | Promise<void> = download) {
+  save: (blob: Blob, name: string) => unknown = download, pdfFilename?: string) {
   const baseName = pages[0].file.name.replace(/\.[^.]+$/, '')
   if (options.format !== 'pdf') {
     for (const [index, page] of pages.entries()) {
@@ -42,5 +42,8 @@ export async function exportPages(pages: Page[], options: ExportOptions, onProgr
     pdf.addImage(new Uint8Array(await blob.arrayBuffer()), 'JPEG',
       (format[0] - drawnWidth) / 2, (format[1] - drawnHeight) / 2, drawnWidth, drawnHeight, `page-${index}`)
   }
-  if (pdf) await save(pdf.output('blob'), pages.length > 1 ? `${baseName}-and-${pages.length - 1}-more.pdf` : `${baseName}-scan.pdf`)
+  if (pdf) {
+    const defaultName = pages.length > 1 ? `${baseName}-and-${pages.length - 1}-more.pdf` : `${baseName}-scan.pdf`
+    await save(pdf.output('blob'), pdfFilename || defaultName)
+  }
 }

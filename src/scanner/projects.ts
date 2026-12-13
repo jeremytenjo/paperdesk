@@ -28,13 +28,40 @@ export async function listProjects(): Promise<ListedProject[]> {
   return response.json()
 }
 
-export async function createProject(name: string): Promise<Project> {
+export async function createProject(name: string, parentDir?: string): Promise<Project> {
   const response = await localRequest(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, parentDir }),
   })
   return response.json()
+}
+
+export async function getDefaultLocation(): Promise<{ path: string; displayPath: string }> {
+  const response = await localRequest(`${endpoint}/default-location`)
+  return response.json()
+}
+
+export async function pickFolder(prompt?: string): Promise<{ path: string; displayPath: string } | undefined> {
+  const response = await localRequest(`${endpoint}/pick-folder`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt }),
+  })
+  const data = await response.json() as { cancelled?: boolean; path?: string; displayPath?: string }
+  if (data.cancelled || !data.path) return undefined
+  return { path: data.path, displayPath: data.displayPath ?? data.path }
+}
+
+export async function openFolderOnDisk(): Promise<Project | undefined> {
+  const response = await localRequest(`${endpoint}/open-folder`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  })
+  const data = await response.json() as ({ cancelled: true } | Project)
+  if ('cancelled' in data && data.cancelled) return undefined
+  return data as Project
 }
 
 export async function openProject(name: string, signal?: AbortSignal) {
@@ -104,8 +131,24 @@ export async function saveProject(project: Project, pages: Page[]) {
 }
 
 export async function saveProjectExport(project: Project, blob: Blob, name: string) {
-  const extension = name.match(/\.[a-z\d]+$/i)?.[0] ?? ''
-  const stem = name.slice(0, name.length - extension.length).replaceAll(new RegExp(invalidFileCharacters, 'g'), '-').slice(0, 90)
-  const filename = `${stem}-${crypto.randomUUID().slice(0, 8)}${extension}`
+  const extension = name.match(/\.[a-z\d]+$/i)?.[0] ?? '.pdf'
+  const rawStem = name.match(/\.[a-z\d]+$/i) ? name.slice(0, name.length - extension.length) : name
+  const stem = rawStem.replaceAll(new RegExp(invalidFileCharacters, 'g'), '-').trim().slice(0, 90) || 'scan'
+  const filename = `${stem}${extension}`
   await localRequest(`${projectUrl(project.name)}/exports/${encodeURIComponent(filename)}`, { method: 'PUT', body: blob })
+  return filename
+}
+
+export async function saveExportToFolder(dir: string, blob: Blob, name: string): Promise<{ filename: string; displayPath: string }> {
+  const extension = name.match(/\.[a-z\d]+$/i)?.[0] ?? '.pdf'
+  const rawStem = name.match(/\.[a-z\d]+$/i) ? name.slice(0, name.length - extension.length) : name
+  const stem = rawStem.replaceAll(new RegExp(invalidFileCharacters, 'g'), '-').trim().slice(0, 90) || 'scan'
+  const filename = `${stem}${extension}`
+  const params = new URLSearchParams({ dir, name: filename })
+  const response = await localRequest(`${endpoint}/export-file?${params}`, { method: 'PUT', body: blob })
+  return response.json()
+}
+
+export async function openProjectFolder(name: string) {
+  await localRequest(`${projectUrl(name)}/reveal`, { method: 'POST' })
 }
