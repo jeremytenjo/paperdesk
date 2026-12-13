@@ -22,11 +22,16 @@ export function pageLinkId(page: Page) {
   return page.projectPageId ?? page.id
 }
 
+export type Notice = string | {
+  message: string
+  action?: { label: string; onClick: () => void }
+}
+
 export function useScanner() {
   const { mutate } = useSWRConfig()
   const [pages, setPages] = useState<Page[]>([])
   const [{ total, remaining }, setImportProgress] = useState({ total: 0, remaining: 0 })
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<Notice>('')
   const imports = useRef(Promise.resolve())
 
   function importFiles(files: File[]) {

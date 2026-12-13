@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { HardDrive, LoaderCircle, ScanLine, ShieldCheck, X } from 'lucide-react'
+import { FolderOpen, HardDrive, LoaderCircle, ScanLine, ShieldCheck, X } from 'lucide-react'
 import { SWRConfig } from 'swr'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
@@ -168,9 +168,18 @@ function PaperdeskShell({ children }: { children: ReactNode }) {
           </span>}
         </footer>
 
-        {notice && <div className="notice" role="status"><p>{notice}</p>
-          <Button variant="ghost" size="icon-xs" aria-label="Dismiss message" onClick={() => setNotice('')}><X /></Button>
-        </div>}
+        {notice && (
+          <div className="notice" role="status">
+            <p>{typeof notice === 'string' ? notice : notice.message}</p>
+            {typeof notice !== 'string' && notice.action && (
+              <Button variant="outline" size="xs" className="shrink-0" onClick={notice.action.onClick}>
+                <FolderOpen data-icon="inline-start" />
+                {notice.action.label}
+              </Button>
+            )}
+            <Button variant="ghost" size="icon-xs" aria-label="Dismiss message" onClick={() => setNotice('')}><X /></Button>
+          </div>
+        )}
 
         {projectSession.error && <div className="project-save-error" role="alert">
           <p>{projectSession.error}</p>

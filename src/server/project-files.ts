@@ -333,7 +333,25 @@ async function route(request: Request, parts: string[]): Promise<Response> {
     const targetDir = await checkDirectory(resolve(/* turbopackIgnore: true */ dir))
     const destination = join(/* turbopackIgnore: true */ targetDir, name)
     await upload(request, destination)
-    return jsonResponse(200, { filename: name, displayPath: formatDisplayPath(targetDir) })
+    return jsonResponse(200, { filename: name, filePath: destination, displayPath: formatDisplayPath(targetDir) })
+  }
+
+  if (parts.length === 1 && parts[0] === 'reveal-path' && request.method === 'POST') {
+    const payload = await readJson(request).catch(() => ({}))
+    const rawPath = typeof payload === 'object' && payload && 'path' in payload && typeof payload.path === 'string'
+      ? payload.path
+      : ''
+    if (!rawPath || !isAbsolute(rawPath)) throw new RequestError(400, 'Invalid path.')
+    const targetPath = resolve(/* turbopackIgnore: true */ rawPath)
+    const info = await lstat(targetPath)
+    if (process.platform === 'darwin') {
+      await execFileAsync('open', info.isFile() ? ['-R', targetPath] : [targetPath])
+    } else if (process.platform === 'win32') {
+      await execFileAsync('explorer', info.isFile() ? [`/select,${targetPath}`] : [targetPath])
+    } else {
+      await execFileAsync('xdg-open', [info.isFile() ? resolve(/* turbopackIgnore: true */ targetPath, '..') : targetPath])
+    }
+    return emptyResponse(204)
   }
 
   if (parts.length === 1 && parts[0] === 'open-folder' && request.method === 'POST') {
@@ -410,8 +428,10 @@ async function route(request: Request, parts: string[]): Promise<Response> {
   if (action === 'exports' && parts.length === 3 && request.method === 'PUT' && validFileName(version)
     && /\.(pdf|png|jpe?g)$/i.test(version)) {
     await readManifest(path)
-    await upload(request, join(/* turbopackIgnore: true */ await checkDirectory(join(/* turbopackIgnore: true */ path, action), true), version))
-    return emptyResponse(204)
+    const exportsDir = await checkDirectory(join(/* turbopackIgnore: true */ path, action), true)
+    const destination = join(/* turbopackIgnore: true */ exportsDir, version)
+    await upload(request, destination)
+    return jsonResponse(200, { filename: version, filePath: destination, displayPath: formatDisplayPath(exportsDir) })
   }
 
   if (action === 'save' && version && idPattern.test(version)) {

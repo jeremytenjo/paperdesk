@@ -130,16 +130,18 @@ export async function saveProject(project: Project, pages: Page[]) {
   }
 }
 
-export async function saveProjectExport(project: Project, blob: Blob, name: string) {
+export type SavedExport = { filename: string; filePath: string; displayPath: string }
+
+export async function saveProjectExport(project: Project, blob: Blob, name: string): Promise<SavedExport> {
   const extension = name.match(/\.[a-z\d]+$/i)?.[0] ?? '.pdf'
   const rawStem = name.match(/\.[a-z\d]+$/i) ? name.slice(0, name.length - extension.length) : name
   const stem = rawStem.replaceAll(new RegExp(invalidFileCharacters, 'g'), '-').trim().slice(0, 90) || 'scan'
   const filename = `${stem}${extension}`
-  await localRequest(`${projectUrl(project.name)}/exports/${encodeURIComponent(filename)}`, { method: 'PUT', body: blob })
-  return filename
+  const response = await localRequest(`${projectUrl(project.name)}/exports/${encodeURIComponent(filename)}`, { method: 'PUT', body: blob })
+  return response.json()
 }
 
-export async function saveExportToFolder(dir: string, blob: Blob, name: string): Promise<{ filename: string; displayPath: string }> {
+export async function saveExportToFolder(dir: string, blob: Blob, name: string): Promise<SavedExport> {
   const extension = name.match(/\.[a-z\d]+$/i)?.[0] ?? '.pdf'
   const rawStem = name.match(/\.[a-z\d]+$/i) ? name.slice(0, name.length - extension.length) : name
   const stem = rawStem.replaceAll(new RegExp(invalidFileCharacters, 'g'), '-').trim().slice(0, 90) || 'scan'
@@ -147,6 +149,14 @@ export async function saveExportToFolder(dir: string, blob: Blob, name: string):
   const params = new URLSearchParams({ dir, name: filename })
   const response = await localRequest(`${endpoint}/export-file?${params}`, { method: 'PUT', body: blob })
   return response.json()
+}
+
+export async function revealPathInFinder(path: string) {
+  await localRequest(`${endpoint}/reveal-path`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path }),
+  })
 }
 
 export async function openProjectFolder(name: string) {

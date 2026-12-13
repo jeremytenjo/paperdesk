@@ -6,8 +6,9 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { exportPages } from '@/scanner/export'
 import type { ExportOptions, Page } from '@/scanner/model'
 import { invalidFileCharacters } from '@/scanner/project-format'
-import { pickFolder, saveExportToFolder, saveProjectExport } from '@/scanner/projects'
+import { pickFolder, revealPathInFinder, saveExportToFolder, saveProjectExport } from '@/scanner/projects'
 import type { Project } from '@/scanner/projects'
+import type { Notice } from '@/scanner/session'
 
 const pdfExportOptions: ExportOptions = {
   format: 'pdf',
@@ -33,7 +34,7 @@ export function ExportDialog({ open, setOpen, pages, notify, project }: {
   open: boolean
   setOpen: (open: boolean) => void
   pages: Page[]
-  notify: (text: string) => void
+  notify: (notice: Notice) => void
   project?: Project
 }) {
   const [name, setName] = useState(() => defaultPdfStem(project, pages))
@@ -80,6 +81,7 @@ export function ExportDialog({ open, setOpen, pages, notify, project }: {
     try {
       let savedFilename = filename
       let savedDir = destination?.displayPath ?? (project ? `${project.path ?? `projects/${project.name}`}/exports` : '')
+      let savedFilePath: string | undefined
       await exportPages(
         pages,
         pdfExportOptions,
@@ -89,10 +91,14 @@ export function ExportDialog({ open, setOpen, pages, notify, project }: {
               const saved = await saveExportToFolder(destination.path, blob, filename)
               savedFilename = saved.filename
               savedDir = saved.displayPath
+              savedFilePath = saved.filePath
             }
           : project
             ? async (blob) => {
-                savedFilename = await saveProjectExport(project, blob, filename)
+                const saved = await saveProjectExport(project, blob, filename)
+                savedFilename = saved.filename
+                savedDir = saved.displayPath
+                savedFilePath = saved.filePath
               }
             : undefined,
         filename,
@@ -100,7 +106,12 @@ export function ExportDialog({ open, setOpen, pages, notify, project }: {
       setOpen(false)
       notify(
         savedDir
-          ? `Saved ${savedFilename} in ${savedDir}/.`
+          ? {
+              message: `Saved ${savedFilename} in ${savedDir}/.`,
+              action: savedFilePath
+                ? { label: 'Open in Finder', onClick: () => { void revealPathInFinder(savedFilePath!) } }
+                : undefined,
+            }
           : `Downloaded ${filename}.`,
       )
     } catch (failure) {

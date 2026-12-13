@@ -255,8 +255,8 @@ button.brand:not(:disabled):hover .brand-name { color: var(--primary); }
 .app-footer { min-height: 37px; padding: 0 24px; border-top: 1px solid var(--border); background: var(--sidebar); display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--muted-foreground); flex-shrink: 0; }
 .app-footer span { display: flex; align-items: center; gap: 6px; }
 .app-footer svg { color: var(--primary); }
-.notice { position: fixed; z-index: 50; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-start; gap: 8px; max-width: min(570px, calc(100vw - 24px)); max-height: 40vh; overflow: auto; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px var(--canvas-shadow); padding: 7px 9px 7px 12px; background: var(--popover); }
-.notice p { font-size: 12px; white-space: pre-line; margin-top: 4px; }
+.notice { position: fixed; z-index: 50; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(640px, calc(100vw - 24px)); max-height: 40vh; overflow: auto; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px var(--canvas-shadow); padding: 7px 9px 7px 12px; background: var(--popover); }
+.notice p { font-size: 12px; white-space: pre-line; }
 .export-dialog [data-slot=dialog-title] { font-size: 18px; }
 .export-options [aria-pressed=true] { background: var(--selected); border-color: var(--selected-border); color: var(--accent-foreground); }
 .export-quality { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
